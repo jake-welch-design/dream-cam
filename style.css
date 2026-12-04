@@ -16,6 +16,8 @@ body {
   overflow: hidden;
   position: fixed;
   touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 canvas {
@@ -146,7 +148,9 @@ a:hover {
   left: 50%;
   transform: translateX(-50%);
   display: none;
-  gap: 14px;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
   z-index: 1001;
 }
 
@@ -157,18 +161,26 @@ a:hover {
   text-shadow: var(--halo);
   font-family: Arial, Helvetica, sans-serif;
   font-size: 11px;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   cursor: pointer;
-  padding: 4px 8px;
+  padding: 6px 8px;
+  min-width: 28px;
+  text-align: center;
+  -webkit-tap-highlight-color: transparent;
   transition:
     color 0.25s ease,
-    text-shadow 0.25s ease;
+    text-shadow 0.25s ease,
+    transform 0.18s ease;
 }
 
 .lens-btn:hover,
 .lens-btn.active {
   color: var(--ink-bright);
   text-shadow: var(--halo-bright);
+}
+
+.lens-btn.active {
+  transform: scale(1.08);
 }
 
 .lens-btn.disabled {

@@ -15,26 +15,63 @@ const FRAG_SOURCE =
   FRAG_HEAD +
   `
 uniform sampler2D uTex;
-uniform float uSrcAspect;
+uniform vec2 uSrcSize;
 uniform float uMirror;
 uniform float uFlipY;
+uniform float uZoom;
+
+vec3 sampleBicubic(sampler2D tex, vec2 uv, vec2 texSize) {
+  vec2 pixel = uv * texSize - 0.5;
+  vec2 f = fract(pixel);
+  vec2 base = (floor(pixel) + 0.5) / texSize;
+  vec2 texel = 1.0 / texSize;
+
+  vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+  vec2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+  vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+  vec2 w3 = f * f * (-0.5 + 0.5 * f);
+
+  vec2 g0 = w0 + w1;
+  vec2 g1 = w2 + w3;
+  vec2 h0 = (w1 / max(g0, vec2(0.0001))) - 1.0;
+  vec2 h1 = (w3 / max(g1, vec2(0.0001))) + 1.0;
+
+  vec2 uv00 = clamp(base + vec2(h0.x, h0.y) * texel, vec2(0.001), vec2(0.999));
+  vec2 uv10 = clamp(base + vec2(h1.x, h0.y) * texel, vec2(0.001), vec2(0.999));
+  vec2 uv01 = clamp(base + vec2(h0.x, h1.y) * texel, vec2(0.001), vec2(0.999));
+  vec2 uv11 = clamp(base + vec2(h1.x, h1.y) * texel, vec2(0.001), vec2(0.999));
+
+  vec3 c00 = texture2D(tex, uv00).rgb;
+  vec3 c10 = texture2D(tex, uv10).rgb;
+  vec3 c01 = texture2D(tex, uv01).rgb;
+  vec3 c11 = texture2D(tex, uv11).rgb;
+
+  vec3 row0 = c00 * g0.x + c10 * g1.x;
+  vec3 row1 = c01 * g0.x + c11 * g1.x;
+  return max(row0 * g0.y + row1 * g1.y, vec3(0.0));
+}
 
 void main() {
   vec2 uv = gl_FragCoord.xy / uResolution;
 
-  float dstAspect = uResolution.x / uResolution.y;
+  float srcAspect = uSrcSize.x / max(uSrcSize.y, 1.0);
+  float dstAspect = uResolution.x / max(uResolution.y, 1.0);
   vec2 scale = vec2(1.0);
-  if (uSrcAspect > dstAspect) {
-    scale.x = dstAspect / uSrcAspect;
+  if (srcAspect > dstAspect) {
+    scale.x = dstAspect / srcAspect;
   } else {
-    scale.y = uSrcAspect / dstAspect;
+    scale.y = srcAspect / dstAspect;
   }
-  vec2 tuv = (uv - 0.5) * scale + 0.5;
+
+  float zoom = max(uZoom, 1.0);
+  vec2 tuv = (uv - 0.5) * (scale / zoom) + 0.5;
 
   if (uMirror > 0.5) tuv.x = 1.0 - tuv.x;
   if (uFlipY > 0.5) tuv.y = 1.0 - tuv.y;
 
-  gl_FragColor = vec4(texture2D(uTex, tuv).rgb, 1.0);
+  tuv = clamp(tuv, vec2(0.001), vec2(0.999));
+  vec3 col = sampleBicubic(uTex, tuv, max(uSrcSize, vec2(2.0)));
+  gl_FragColor = vec4(col, 1.0);
 }
 `;
 
